@@ -1,44 +1,49 @@
+import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
-import java.lang.Exception;
+import java.nio.charset.StandardCharsets;
 
-class Converti extends Thread{
-  private DatagramPacket packet;
-  private DatagramSocket socket;
-  private int port;
+class Converti extends Thread {
+  private final DatagramPacket packet;
+  private final DatagramSocket socket;
 
-  Converti(DatagramSocket socket, DatagramPacket packet, int port){
+  Converti(DatagramSocket socket, DatagramPacket packet) {
     this.packet = packet;
     this.socket = socket;
-    this.port = port;
   }
 
-  public void run(){
-    String messaggio = new String(packet.getData(), 0, packet.getLength());
+  @Override
+  public void run() {
+    String messaggio = new String(packet.getData(), packet.getOffset(), packet.getLength(), StandardCharsets.UTF_8);
     messaggio = messaggio.toUpperCase();
-    DatagramPacket packet_sender = new DatagramPacket(messaggio.getBytes(), messaggio.length(), socket.getInetAddress(), port);
+    byte[] dati = messaggio.getBytes(StandardCharsets.UTF_8);
+    DatagramPacket packetSender = new DatagramPacket(dati, dati.length, packet.getAddress(), packet.getPort());
     try {
-      socket.send(packet_sender);
-    } catch (Exception e) {
+      socket.send(packetSender);
+    } catch (IOException e) {
       e.printStackTrace();
     }
   }
 }
 
-public class Server extends Thread{
-  private static int port = 5000;
-  private final static int BUFFER_SIZE = 1024;
+public class Server extends Thread {
+  private static final int PORT = 5000;
+  private static final int BUFFER_SIZE = 1024;
 
+  public static void main(String[] args) throws Exception {
+    DatagramSocket socket = new DatagramSocket(PORT);
+    System.out.println("Ascolto i pacchetti in entrata su porta: " + PORT + "\n");
 
-  public static void main(String[] args) throws Exception{
-    DatagramSocket socket = new DatagramSocket(port);
-    byte[] buffer = new byte[BUFFER_SIZE];
+    while (true) {
+      byte[] buffer = new byte[BUFFER_SIZE];
+      DatagramPacket packet = new DatagramPacket(buffer, BUFFER_SIZE);
+      socket.receive(packet);
 
-    DatagramPacket packet = new DatagramPacket(buffer, BUFFER_SIZE);
-    System.out.println("Ascolto i pacchetti in entrata su porta: " + port + "\n");
-    socket.receive(packet);
-    System.out.println(buffer.toString());
-    Thread t = new Converti(socket,packet,port);
-    t.start();
+      String messaggio = new String(packet.getData(), packet.getOffset(), packet.getLength(), StandardCharsets.UTF_8);
+      System.out.println("Ricevuto da " + packet.getSocketAddress() + ": " + messaggio);
+
+      Thread t = new Converti(socket, packet);
+      t.start();
+    }
   }
 }
